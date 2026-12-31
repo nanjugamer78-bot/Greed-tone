@@ -1,11 +1,12 @@
 package com.lastwave.app.data.local
 
-import com.lastwave.app.ui.common.shouldAnimateLaunch
 import android.app.Application
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.util.TypedValue
 import com.google.common.truth.Truth.assertThat
+import com.lastwave.app.R
+import com.lastwave.app.ui.common.shouldAnimateLaunch
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -47,12 +48,56 @@ class LaunchIconTest {
             theme.applyStyle(info.theme, true)
             val value = TypedValue()
             assertThat(theme.resolveAttribute(android.R.attr.windowSplashScreenAnimatedIcon, value, true)).isTrue()
-            app.resources.getXml(value.resourceId).use { xml ->
-                while (xml.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT && xml.name != "group") Unit
-                for (axis in listOf("X", "Y")) {
-                    val scale = xml.getAttributeFloatValue("http://schemas.android.com/apk/res/android", "scale$axis", 0f)
-                    val ink = if (icon == AppIcon.DEFAULT) 88.28f else 81.32f
-                    assertThat(scale * ink).isWithin(.05f).of(44.14f)
+            assertThat(value.resourceId).isNotEqualTo(0)
+
+            // GREED TONE uses the supplied Berserker bitmap for its default splash.
+            // Other selectable icon themes may retain their vector artwork.
+            if (icon == AppIcon.DEFAULT) {
+                assertThat(value.resourceId).isEqualTo(R.drawable.ic_splash_logo)
+                app.resources.getXml(value.resourceId).use { xml ->
+                    var event = xml.eventType
+                    while (event != org.xmlpull.v1.XmlPullParser.START_TAG &&
+                        event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT
+                    ) {
+                        event = xml.next()
+                    }
+                    assertThat(event).isEqualTo(org.xmlpull.v1.XmlPullParser.START_TAG)
+                    assertThat(xml.name).isEqualTo("bitmap")
+                    val source = xml.getAttributeResourceValue(
+                        "http://schemas.android.com/apk/res/android",
+                        "src",
+                        0,
+                    )
+                    assertThat(source).isEqualTo(R.drawable.greed_tone_berserker_logo)
+                }
+            } else {
+                app.resources.getXml(value.resourceId).use { xml ->
+                    var event = xml.eventType
+                    while (event != org.xmlpull.v1.XmlPullParser.START_TAG &&
+                        event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT
+                    ) {
+                        event = xml.next()
+                    }
+                    assertThat(event).isEqualTo(org.xmlpull.v1.XmlPullParser.START_TAG)
+                    assertThat(xml.name).isEqualTo("vector")
+                    var foundGroup = false
+                    while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                        if (event == org.xmlpull.v1.XmlPullParser.START_TAG && xml.name == "group") {
+                            foundGroup = true
+                            val ink = if (icon == AppIcon.BLACK) 81.32f else 81.32f
+                            for (axis in listOf("X", "Y")) {
+                                val scale = xml.getAttributeFloatValue(
+                                    "http://schemas.android.com/apk/res/android",
+                                    "scale$axis",
+                                    0f,
+                                )
+                                assertThat(scale * ink).isWithin(.05f).of(44.14f)
+                            }
+                            break
+                        }
+                        event = xml.next()
+                    }
+                    assertThat(foundGroup).isTrue()
                 }
             }
         }
