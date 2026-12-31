@@ -6,6 +6,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.google.common.truth.Truth.assertThat
+import com.lastwave.app.data.autoeq.AutoEqController
+import com.lastwave.app.data.discover.DiscoverRepository
+import com.lastwave.app.data.jam.JamRepository
+import com.lastwave.app.data.jam.JamSessionState
 import com.lastwave.app.data.local.EqualizerPreferences
 import com.lastwave.app.data.local.SettingsPreferences
 import com.lastwave.app.data.network.NetworkMonitor
@@ -59,6 +63,18 @@ class PlaybackResumePositionTest {
         val networkMonitor = mockk<NetworkMonitor>(relaxed = true) {
             every { activeRoute } returns MutableStateFlow(NetworkMonitor.ActiveRoute())
         }
+        val autoEqController = mockk<AutoEqController>(relaxed = true) {
+            every { currentDevice } returns MutableStateFlow(null)
+        }
+        val usbDacMonitor = mockk<UsbDacMonitor>(relaxed = true) {
+            every { state } returns MutableStateFlow(UsbDacMonitor.State())
+        }
+        val discoverRepository = mockk<DiscoverRepository>(relaxed = true) {
+            every { feed } returns MutableStateFlow(emptyList())
+        }
+        val jamRepository = mockk<JamRepository>(relaxed = true) {
+            every { sessionState } returns MutableStateFlow<JamSessionState>(JamSessionState.Disconnected)
+        }
 
         musicPlayer = MusicPlayer(
             context = context,
@@ -73,20 +89,22 @@ class PlaybackResumePositionTest {
             segBridge = mockk(relaxed = true),
             settingsPreferences = settingsPreferences,
             equalizerPreferences = equalizerPreferences,
-            discoverRepository = mockk(relaxed = true),
+            discoverRepository = discoverRepository,
             playlistRepository = mockk(relaxed = true),
             nativeAudioEngine = Lazy { mockk(relaxed = true) },
             audioEffectsEngine = mockk(relaxed = true),
             applicationScope = scope,
             downloadedTrackDao = Lazy { mockk(relaxed = true) },
-            usbDacMonitor = mockk(relaxed = true),
+            usbDacMonitor = usbDacMonitor,
             exclusiveUsbOutput = mockk(relaxed = true),
             songPlayStatsRepository = Lazy { mockk(relaxed = true) },
-            internalDirectOutput = mockk(relaxed = true),
+            internalDirectOutput = mockk<InternalDirectOutput>(relaxed = true) {
+                every { session } returns MutableStateFlow<InternalDirectSession?>(null)
+            },
             podcastProgressStore = mockk(relaxed = true),
-            autoEqController = mockk(relaxed = true),
+            autoEqController = autoEqController,
             lyricsRepository = Lazy { mockk(relaxed = true) },
-            jamRepository = Lazy { mockk(relaxed = true) },
+            jamRepository = Lazy { jamRepository },
             autoMixCoordinator = Lazy { autoMixCoordinator },
             musicHapticsController = mockk(relaxed = true),
             networkMonitor = networkMonitor,

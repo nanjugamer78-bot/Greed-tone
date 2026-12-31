@@ -1,11 +1,12 @@
 package com.lastwave.app.data.local
 
-import com.lastwave.app.ui.common.shouldAnimateLaunch
 import android.app.Application
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.util.TypedValue
 import com.google.common.truth.Truth.assertThat
+import com.lastwave.app.R
+import com.lastwave.app.ui.common.shouldAnimateLaunch
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -14,6 +15,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
+// Covers both vector splash assets and GREED TONE's branded bitmap splash asset.
 class LaunchIconTest {
     @Test fun newLauncherTasksCanAnimateAgainButRestoresAndWidgetsCannot() {
         val app = RuntimeEnvironment.getApplication()
@@ -47,12 +49,49 @@ class LaunchIconTest {
             theme.applyStyle(info.theme, true)
             val value = TypedValue()
             assertThat(theme.resolveAttribute(android.R.attr.windowSplashScreenAnimatedIcon, value, true)).isTrue()
+            assertThat(value.resourceId).isNotEqualTo(0)
+
             app.resources.getXml(value.resourceId).use { xml ->
-                while (xml.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT && xml.name != "group") Unit
-                for (axis in listOf("X", "Y")) {
-                    val scale = xml.getAttributeFloatValue("http://schemas.android.com/apk/res/android", "scale$axis", 0f)
-                    val ink = if (icon == AppIcon.DEFAULT) 88.28f else 81.32f
-                    assertThat(scale * ink).isWithin(.05f).of(44.14f)
+                var event = xml.eventType
+                while (event != org.xmlpull.v1.XmlPullParser.START_TAG &&
+                    event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT
+                ) {
+                    event = xml.next()
+                }
+                assertThat(event).isEqualTo(org.xmlpull.v1.XmlPullParser.START_TAG)
+                when (xml.name) {
+                    "bitmap" -> {
+                        val source = xml.getAttributeResourceValue(
+                            "http://schemas.android.com/apk/res/android",
+                            "src",
+                            0,
+                        )
+                        assertThat(source).isNotEqualTo(0)
+                        if (icon == AppIcon.DEFAULT) {
+                            assertThat(source).isEqualTo(R.drawable.greed_tone_berserker_logo)
+                        }
+                    }
+                    "vector" -> {
+                        var foundGroup = false
+                        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                            if (event == org.xmlpull.v1.XmlPullParser.START_TAG && xml.name == "group") {
+                                foundGroup = true
+                                val ink = 81.32f
+                                for (axis in listOf("X", "Y")) {
+                                    val scale = xml.getAttributeFloatValue(
+                                        "http://schemas.android.com/apk/res/android",
+                                        "scale$axis",
+                                        0f,
+                                    )
+                                    assertThat(scale * ink).isWithin(.05f).of(44.14f)
+                                }
+                                break
+                            }
+                            event = xml.next()
+                        }
+                        assertThat(foundGroup).isTrue()
+                    }
+                    else -> throw AssertionError("Unsupported splash icon resource: ${xml.name}")
                 }
             }
         }

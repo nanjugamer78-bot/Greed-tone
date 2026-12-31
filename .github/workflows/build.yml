@@ -1,8 +1,8 @@
-name: Build LastWave APK
+name: Build GREED TONE APK
 
 on:
   push:
-    branches: [ main, master, 'feat/**', 'feature/**' ]
+    branches: [ main, master, 'feat/**', 'feature/**', 'greed-tone-branding' ]
     paths-ignore:
       - '**.md'
       - 'Screenshot/**'
@@ -19,10 +19,10 @@ on:
         default: false
 
 env:
-  CMAKE_BUILD_PARALLEL_LEVEL: ${{ vars.USE_BLACKSMITH != 'false' && '32' || '4' }}
-  GRADLE_MAX_WORKERS: ${{ vars.USE_BLACKSMITH != 'false' && '32' || '4' }}
-  GRADLE_HEAP: ${{ vars.USE_BLACKSMITH != 'false' && '-Xmx10g' || '-Xmx6g' }}
-  KOTLIN_HEAP: ${{ vars.USE_BLACKSMITH != 'false' && '-Xmx4g' || '-Xmx3g' }}
+  CMAKE_BUILD_PARALLEL_LEVEL: ${{ vars.USE_BLACKSMITH == 'true' && '32' || '4' }}
+  GRADLE_MAX_WORKERS: ${{ vars.USE_BLACKSMITH == 'true' && '32' || '4' }}
+  GRADLE_HEAP: ${{ vars.USE_BLACKSMITH == 'true' && '-Xmx10g' || '-Xmx6g' }}
+  KOTLIN_HEAP: ${{ vars.USE_BLACKSMITH == 'true' && '-Xmx4g' || '-Xmx3g' }}
   NINJA_STATUS: "[%f/%t %es] "
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 500M
@@ -45,7 +45,7 @@ jobs:
   pr-covered:
     name: Check for an open PR run
     if: ${{ github.event_name == 'push' && github.ref_name != 'main' && github.ref_name != 'master' }}
-    runs-on: ${{ vars.USE_BLACKSMITH != 'false' && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.USE_BLACKSMITH == 'true' && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     permissions:
       contents: read
       pull-requests: read
@@ -72,7 +72,7 @@ jobs:
     name: Regression Unit Tests
     needs: pr-covered
     if: ${{ !cancelled() && needs.pr-covered.outputs.covered != 'true' && !inputs.build_only && github.ref_name != 'feature/android-tv' && github.head_ref != 'feature/android-tv' && !startsWith(github.ref_name, 'feature/wear-os') && !startsWith(github.head_ref, 'feature/wear-os') }}
-    runs-on: ${{ vars.USE_BLACKSMITH != 'false' && 'blacksmith-32vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.USE_BLACKSMITH == 'true' && 'blacksmith-32vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -246,7 +246,7 @@ jobs:
     # other unit test class stays invisible until a release build or a user
     # hits it. This job runs every unit test in :app, :core and :wear and
     # blocks the PR on any failure.
-    runs-on: ${{ vars.USE_BLACKSMITH != 'false' && 'blacksmith-32vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.USE_BLACKSMITH == 'true' && 'blacksmith-32vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -343,7 +343,7 @@ jobs:
     name: Build Release APK
     needs: pr-covered
     if: ${{ !cancelled() && needs.pr-covered.outputs.covered != 'true' }}
-    runs-on: ${{ vars.USE_BLACKSMITH != 'false' && 'blacksmith-32vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.USE_BLACKSMITH == 'true' && 'blacksmith-32vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     env:
       SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -394,7 +394,8 @@ jobs:
       - name: Grant Gradle execute permission
         run: chmod +x gradlew
 
-      - name: Build Release APK
+      - name: Build GREED TONE APK
+        id: build_apk
         env:
           ADDON_CLIENT_SECRET: ${{ secrets.ADDON_CLIENT_SECRET }}
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
@@ -402,11 +403,27 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD || secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.ALIAS || secrets.RELEASE_KEY_ALIAS || 'release_key' }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.RELEASE_KEY_PASSWORD }}
-        run: >-
-          ./gradlew :app:assembleRelease
-          -Dorg.gradle.jvmargs="${GRADLE_HEAP} -XX:+UseParallelGC -XX:MaxMetaspaceSize=1g"
-          -Dkotlin.daemon.jvmargs="${KOTLIN_HEAP} -XX:+UseParallelGC"
-          --parallel --build-cache --max-workers="${GRADLE_MAX_WORKERS}" --profile --stacktrace
+        run: |
+          set -euo pipefail
+          if [ -n "${SIGNING_KEY:-}" ] && [ -n "${RELEASE_STORE_PASSWORD:-}" ]; then
+            TYPE="release"
+            echo "type=$TYPE" >> "$GITHUB_OUTPUT"
+            ./gradlew :app:assembleRelease
+            APK="app/build/outputs/apk/release/app-release.apk"
+            SIGNED="app/build/outputs/apk/release/app-release-signed.apk"
+            [ ! -f "$SIGNED" ] || APK="$SIGNED"
+          else
+            echo "::notice::No permanent release keystore configured; building an installable development APK instead."
+            TYPE="debug"
+            echo "type=$TYPE" >> "$GITHUB_OUTPUT"
+            ./gradlew :app:assembleDebug
+            APK="app/build/outputs/apk/debug/app-debug.apk"
+          fi
+          mkdir -p final_apk
+          VERSION=$(grep 'versionName = ' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          [ -n "$VERSION" ] || VERSION="5.0.0"
+          cp "$APK" "final_apk/GREED-TONE-v${VERSION}-${TYPE}.apk"
+          ls -lh final_apk/
 
       - name: Print slowest Gradle tasks
         if: always()
@@ -434,23 +451,7 @@ jobs:
                   f.write("\n".join(lines) + "\n")
           PY
 
-      - name: Stage Final APK
-        id: prep_apk
-        run: |
-          mkdir -p final_apk
-          VERSION=$(grep 'versionName = ' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
-          if [ -z "$VERSION" ]; then
-            VERSION="5.0.0"
-          fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
-          echo "Building APK for LastWave v$VERSION"
-          if [ -f "app/build/outputs/apk/release/app-release-signed.apk" ]; then
-            cp app/build/outputs/apk/release/app-release-signed.apk final_apk/LastWave-v${VERSION}-release.apk
-          else
-            cp app/build/outputs/apk/release/app-release.apk final_apk/LastWave-v${VERSION}-release.apk
-          fi
-          ls -lh final_apk/
+
 
       - name: Verify APK signature
         run: |
@@ -469,7 +470,7 @@ jobs:
       - name: Upload Release APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: LastWave-v${{ steps.prep_apk.outputs.version }}-APK
+          name: GREED-TONE-${{ steps.build_apk.outputs.type }}-APK
           path: final_apk/*.apk
           if-no-files-found: error
 
@@ -477,7 +478,7 @@ jobs:
     name: Wear OS & Sync Unit Tests
     needs: pr-covered
     if: ${{ !cancelled() && needs.pr-covered.outputs.covered != 'true' && !inputs.build_only }}
-    runs-on: ${{ vars.USE_BLACKSMITH != 'false' && 'blacksmith-32vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.USE_BLACKSMITH == 'true' && 'blacksmith-32vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

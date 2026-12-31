@@ -1,6 +1,9 @@
 package com.lastwave.app.ui.navigation
 
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NamedNavArgument
 import androidx.compose.runtime.DisposableEffect
@@ -637,7 +640,43 @@ private fun RootNavHost(
                     LaunchGateViewModel.GateTarget.Login -> navController.navigate(Screen.Login.route) {
                         popUpTo(Screen.Splash.route) { inclusive = true }
                     }
-                    LaunchGateViewModel.GateTarget.Loading -> Unit // keep waiting
+                    LaunchGateViewModel.GateTarget.Loading -> Unit
+                }
+            }
+            // Never leave users on an empty splash if a provider/DataStore/auth
+            // flow fails to emit on a device. Give startup a short grace period,
+            // then expose Login/Continue as guest instead of an endless blank UI.
+            LaunchedEffect(gateTarget) {
+                if (gateTarget == LaunchGateViewModel.GateTarget.Loading) {
+                    kotlinx.coroutines.delay(12_000L)
+                    if (gateViewModel.gateTarget.value == LaunchGateViewModel.GateTarget.Loading &&
+                        navController.currentDestination?.route == Screen.Splash.route
+                    ) {
+                        navController.navigate(Screen.Login.route) {
+                            popUpTo(Screen.Splash.route) { inclusive = true }
+                        }
+                    }
+                }
+            }
+            if (gateTarget == LaunchGateViewModel.GateTarget.Loading) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = androidx.compose.ui.Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) {
+                    androidx.compose.foundation.layout.Column(
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator()
+                        androidx.compose.foundation.layout.Spacer(
+                            modifier = androidx.compose.ui.Modifier.height(16.dp),
+                        )
+                        androidx.compose.material3.Text(
+                            text = "Starting GREED TONE…",
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
                 }
             }
         }
