@@ -406,21 +406,23 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "${SIGNING_KEY:-}" ] && [ -n "${RELEASE_STORE_PASSWORD:-}" ]; then
-            echo "type=release" >> "$GITHUB_OUTPUT"
+            TYPE="release"
+            echo "type=$TYPE" >> "$GITHUB_OUTPUT"
             ./gradlew :app:assembleRelease
             APK="app/build/outputs/apk/release/app-release.apk"
             SIGNED="app/build/outputs/apk/release/app-release-signed.apk"
             [ ! -f "$SIGNED" ] || APK="$SIGNED"
           else
             echo "::notice::No permanent release keystore configured; building an installable development APK instead."
-            echo "type=debug" >> "$GITHUB_OUTPUT"
+            TYPE="debug"
+            echo "type=$TYPE" >> "$GITHUB_OUTPUT"
             ./gradlew :app:assembleDebug
             APK="app/build/outputs/apk/debug/app-debug.apk"
           fi
           mkdir -p final_apk
           VERSION=$(grep 'versionName = ' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
           [ -n "$VERSION" ] || VERSION="5.0.0"
-          cp "$APK" "final_apk/GREED-TONE-v${VERSION}-${{ steps.build_apk.outputs.type }}.apk"
+          cp "$APK" "final_apk/GREED-TONE-v${VERSION}-${TYPE}.apk"
           ls -lh final_apk/
 
       - name: Print slowest Gradle tasks
