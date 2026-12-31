@@ -7,6 +7,9 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.google.common.truth.Truth.assertThat
 import com.lastwave.app.data.autoeq.AutoEqController
+import com.lastwave.app.data.discover.DiscoverRepository
+import com.lastwave.app.data.jam.JamRepository
+import com.lastwave.app.data.jam.JamSessionState
 import com.lastwave.app.data.local.EqualizerPreferences
 import com.lastwave.app.data.local.SettingsPreferences
 import com.lastwave.app.data.network.NetworkMonitor
@@ -66,6 +69,12 @@ class PlaybackResumePositionTest {
         val usbDacMonitor = mockk<UsbDacMonitor>(relaxed = true) {
             every { state } returns MutableStateFlow(UsbDacMonitor.State())
         }
+        val discoverRepository = mockk<DiscoverRepository>(relaxed = true) {
+            every { feed } returns MutableStateFlow(emptyList())
+        }
+        val jamRepository = mockk<JamRepository>(relaxed = true) {
+            every { sessionState } returns MutableStateFlow<JamSessionState>(JamSessionState.Disconnected)
+        }
 
         musicPlayer = MusicPlayer(
             context = context,
@@ -80,7 +89,7 @@ class PlaybackResumePositionTest {
             segBridge = mockk(relaxed = true),
             settingsPreferences = settingsPreferences,
             equalizerPreferences = equalizerPreferences,
-            discoverRepository = mockk(relaxed = true),
+            discoverRepository = discoverRepository,
             playlistRepository = mockk(relaxed = true),
             nativeAudioEngine = Lazy { mockk(relaxed = true) },
             audioEffectsEngine = mockk(relaxed = true),
@@ -95,7 +104,7 @@ class PlaybackResumePositionTest {
             podcastProgressStore = mockk(relaxed = true),
             autoEqController = autoEqController,
             lyricsRepository = Lazy { mockk(relaxed = true) },
-            jamRepository = Lazy { mockk(relaxed = true) },
+            jamRepository = Lazy { jamRepository },
             autoMixCoordinator = Lazy { autoMixCoordinator },
             musicHapticsController = mockk(relaxed = true),
             networkMonitor = networkMonitor,
