@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.google.common.truth.Truth.assertThat
+import com.lastwave.app.data.autoeq.AutoEqController
 import com.lastwave.app.data.local.EqualizerPreferences
 import com.lastwave.app.data.local.SettingsPreferences
 import com.lastwave.app.data.network.NetworkMonitor
@@ -59,6 +60,12 @@ class PlaybackResumePositionTest {
         val networkMonitor = mockk<NetworkMonitor>(relaxed = true) {
             every { activeRoute } returns MutableStateFlow(NetworkMonitor.ActiveRoute())
         }
+        val autoEqController = mockk<AutoEqController>(relaxed = true) {
+            every { currentDevice } returns MutableStateFlow(null)
+        }
+        val usbDacMonitor = mockk<UsbDacMonitor>(relaxed = true) {
+            every { state } returns MutableStateFlow(UsbDacMonitor.State())
+        }
 
         musicPlayer = MusicPlayer(
             context = context,
@@ -79,12 +86,12 @@ class PlaybackResumePositionTest {
             audioEffectsEngine = mockk(relaxed = true),
             applicationScope = scope,
             downloadedTrackDao = Lazy { mockk(relaxed = true) },
-            usbDacMonitor = mockk(relaxed = true),
+            usbDacMonitor = usbDacMonitor,
             exclusiveUsbOutput = mockk(relaxed = true),
             songPlayStatsRepository = Lazy { mockk(relaxed = true) },
             internalDirectOutput = mockk(relaxed = true),
             podcastProgressStore = mockk(relaxed = true),
-            autoEqController = mockk(relaxed = true),
+            autoEqController = autoEqController,
             lyricsRepository = Lazy { mockk(relaxed = true) },
             jamRepository = Lazy { mockk(relaxed = true) },
             autoMixCoordinator = Lazy { autoMixCoordinator },
