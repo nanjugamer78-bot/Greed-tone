@@ -1,6 +1,9 @@
 package com.lastwave.app.ui.navigation
 
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.background
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NamedNavArgument
 import androidx.compose.runtime.DisposableEffect
