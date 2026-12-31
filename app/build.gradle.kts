@@ -261,7 +261,9 @@ android {
                 "https://a963185e8e3e4de25d31bff6dc10b1c9@o4512566880501760.ingest.de.sentry.io/4512572919709776"
             }
         buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
-        minSdk = (project.findProperty("minSdk") as? String)?.toIntOrNull() ?: if (androidTv) 28 else 29
+        // Universal phone APK baseline: Android 8.0 (API 26) and newer.
+        // TV remains API 28+ because Android TV 8.0 is its supported baseline.
+        minSdk = (project.findProperty("minSdk") as? String)?.toIntOrNull() ?: if (androidTv) 28 else 26
         targetSdk = 35
         versionCode = 45
         versionName = "5.5.2"
