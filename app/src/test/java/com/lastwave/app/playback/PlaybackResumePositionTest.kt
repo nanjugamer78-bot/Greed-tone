@@ -89,7 +89,9 @@ class PlaybackResumePositionTest {
             usbDacMonitor = usbDacMonitor,
             exclusiveUsbOutput = mockk(relaxed = true),
             songPlayStatsRepository = Lazy { mockk(relaxed = true) },
-            internalDirectOutput = mockk(relaxed = true),
+            internalDirectOutput = mockk<InternalDirectOutput>(relaxed = true) {
+                every { session } returns MutableStateFlow<InternalDirectSession?>(null)
+            },
             podcastProgressStore = mockk(relaxed = true),
             autoEqController = autoEqController,
             lyricsRepository = Lazy { mockk(relaxed = true) },
