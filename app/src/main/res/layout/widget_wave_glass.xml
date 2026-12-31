@@ -157,7 +157,7 @@
         android:layout_height="18dp"
         android:layout_gravity="top|end"
         android:layout_margin="12dp"
-        android:src="@drawable/ic_widget_logo_mark"
+        android:src="@drawable/greed_tone_berserker_logo"
         android:tint="#F6F4FF"
         android:contentDescription="@null" />
 </FrameLayout>
