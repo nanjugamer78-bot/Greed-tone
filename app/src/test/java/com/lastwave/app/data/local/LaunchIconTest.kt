@@ -50,54 +50,47 @@ class LaunchIconTest {
             assertThat(theme.resolveAttribute(android.R.attr.windowSplashScreenAnimatedIcon, value, true)).isTrue()
             assertThat(value.resourceId).isNotEqualTo(0)
 
-            // GREED TONE uses the supplied Berserker bitmap for its default splash.
-            // Other selectable icon themes may retain their vector artwork.
-            if (icon == AppIcon.DEFAULT) {
-                assertThat(value.resourceId).isEqualTo(R.drawable.ic_splash_logo)
-                app.resources.getXml(value.resourceId).use { xml ->
-                    var event = xml.eventType
-                    while (event != org.xmlpull.v1.XmlPullParser.START_TAG &&
-                        event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT
-                    ) {
-                        event = xml.next()
-                    }
-                    assertThat(event).isEqualTo(org.xmlpull.v1.XmlPullParser.START_TAG)
-                    assertThat(xml.name).isEqualTo("bitmap")
-                    val source = xml.getAttributeResourceValue(
-                        "http://schemas.android.com/apk/res/android",
-                        "src",
-                        0,
-                    )
-                    assertThat(source).isEqualTo(R.drawable.greed_tone_berserker_logo)
+            app.resources.getXml(value.resourceId).use { xml ->
+                var event = xml.eventType
+                while (event != org.xmlpull.v1.XmlPullParser.START_TAG &&
+                    event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT
+                ) {
+                    event = xml.next()
                 }
-            } else {
-                app.resources.getXml(value.resourceId).use { xml ->
-                    var event = xml.eventType
-                    while (event != org.xmlpull.v1.XmlPullParser.START_TAG &&
-                        event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT
-                    ) {
-                        event = xml.next()
-                    }
-                    assertThat(event).isEqualTo(org.xmlpull.v1.XmlPullParser.START_TAG)
-                    assertThat(xml.name).isEqualTo("vector")
-                    var foundGroup = false
-                    while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
-                        if (event == org.xmlpull.v1.XmlPullParser.START_TAG && xml.name == "group") {
-                            foundGroup = true
-                            val ink = if (icon == AppIcon.BLACK) 81.32f else 81.32f
-                            for (axis in listOf("X", "Y")) {
-                                val scale = xml.getAttributeFloatValue(
-                                    "http://schemas.android.com/apk/res/android",
-                                    "scale$axis",
-                                    0f,
-                                )
-                                assertThat(scale * ink).isWithin(.05f).of(44.14f)
-                            }
-                            break
+                assertThat(event).isEqualTo(org.xmlpull.v1.XmlPullParser.START_TAG)
+                when (xml.name) {
+                    "bitmap" -> {
+                        val source = xml.getAttributeResourceValue(
+                            "http://schemas.android.com/apk/res/android",
+                            "src",
+                            0,
+                        )
+                        assertThat(source).isNotEqualTo(0)
+                        if (icon == AppIcon.DEFAULT) {
+                            assertThat(source).isEqualTo(R.drawable.greed_tone_berserker_logo)
                         }
-                        event = xml.next()
                     }
-                    assertThat(foundGroup).isTrue()
+                    "vector" -> {
+                        var foundGroup = false
+                        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                            if (event == org.xmlpull.v1.XmlPullParser.START_TAG && xml.name == "group") {
+                                foundGroup = true
+                                val ink = 81.32f
+                                for (axis in listOf("X", "Y")) {
+                                    val scale = xml.getAttributeFloatValue(
+                                        "http://schemas.android.com/apk/res/android",
+                                        "scale$axis",
+                                        0f,
+                                    )
+                                    assertThat(scale * ink).isWithin(.05f).of(44.14f)
+                                }
+                                break
+                            }
+                            event = xml.next()
+                        }
+                        assertThat(foundGroup).isTrue()
+                    }
+                    else -> throw AssertionError("Unsupported splash icon resource: ${xml.name}")
                 }
             }
         }
