@@ -15,6 +15,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
+// Covers both vector splash assets and GREED TONE's branded bitmap splash asset.
 class LaunchIconTest {
     @Test fun newLauncherTasksCanAnimateAgainButRestoresAndWidgetsCannot() {
         val app = RuntimeEnvironment.getApplication()
